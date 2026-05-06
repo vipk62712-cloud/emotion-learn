@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>🎯  Emotion Coach</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <style>
+        body { font-family: 'Segoe UI', Arial, sans-serif; max-width: 700px; margin: 50px auto; padding: 20px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; }
+        .container { background: rgba(255,255,255,0.1); backdrop-filter: blur(10px); border-radius: 20px; padding: 30px; text-align: center; }
+        video { border-radius: 15px; box-shadow: 0 10px 30px rgba(0,0,0,0.3); }
+        button { background: #ff6b6b; color: white; border: none; padding: 15px 30px; border-radius: 50px; font-size: 18px; cursor: pointer; margin: 20px; transition: all 0.3s; }
+        button:hover { background: #ff5252; transform: scale(1.05); }
+        #result { margin-top: 30px; padding: 20px; background: rgba(255,255,255,0.2); border-radius: 15px; }
+        h1 { font-size: 2.5em; margin-bottom: 10px; }
+        h2 { color: #ffd700; font-size: 2em; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎯  Emotion Coach</h1>
+        <p>Show your face → Get instant UPSC motivation!</p>
+        
+        <video id="video" width="400" height="300" autoplay muted></video><br>
+        <button id="capture">🔍 Detect Emotion & Get Motivation</button>
+        
+        <div id="result"></div>
+    </div>
+
+    <script>
+        // Get webcam access
+        navigator.mediaDevices.getUserMedia({video: {facingMode: 'user'}})
+            .then(stream => {
+                document.getElementById('video').srcObject = stream;
+            })
+            .catch(err => console.error('Webcam error:', err));
+
+        // Capture and analyze emotion
+        document.getElementById('capture').onclick = () => {
+            const video = document.getElementById('video');
+            const canvas = document.createElement('canvas');
+            canvas.width = 400; canvas.height = 300;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(video, 0, 0);
+            
+            // Send to Flask backend
+            fetch('/detect', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({
+                    image: canvas.toDataURL('image/jpeg', 0.8),
+                    lang: 'hi'  // Hindi translation (change to 'en', 'ta', 'te', etc.)
+                })
+            })
+            .then(r => r.json())
+            .then(data => {
+                const result = document.getElementById('result');
+                if (data.error) {
+                    result.innerHTML = `<p style="color: #ff6b6b;">Error: ${data.error}</p>`;
+                } else {
+                    result.innerHTML = `
+                        <h2>😊 ${data.emotion.toUpperCase()}</h2>
+                        <p><strong>📜 Quote:</strong><br>${data.motivation.quote}</p>
+                        <p><strong>✅ Action Plan:</strong><br>${data.motivation.solution}</p>
+                        <p><small>👥 ${data.faces_detected} face(s) detected</small></p>
+                    `;
+                }
+            })
+            .catch(err => {
+                document.getElementById('result').innerHTML = `<p style="color: #ff6b6b;">Network error: ${err.message}</p>`;
+            });
+        };
+    </script>
+</body>
+</html>

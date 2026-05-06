@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Emotion Detection Upload</title>
+<style>
+  body {
+    font-family: Arial, sans-serif;
+    margin: 2rem;
+    background: #f2f2f2;
+  }
+  .container {
+    max-width: 400px;
+    margin: auto;
+    background: white;
+    padding: 1.5rem;
+    border-radius: 8px;
+    box-shadow: 0 0 10px #ccc;
+  }
+  h2 {
+    text-align: center;
+    margin-bottom: 1rem;
+    color: #333;
+  }
+  input[type="file"] {
+    display: block;
+    width: 100%;
+    padding: 0.5rem;
+    margin-bottom: 1rem;
+  }
+  button {
+    width: 100%;
+    padding: 0.7rem;
+    background: #007BFF;
+    border: none;
+    color: white;
+    font-size: 1rem;
+    border-radius: 4px;
+    cursor: pointer;
+  }
+  button:disabled {
+    background: #aaa;
+    cursor: not-allowed;
+  }
+  .result {
+    margin-top: 1.5rem;
+    border-top: 1px solid #ddd;
+    padding-top: 1rem;
+  }
+  .emotion-score {
+    margin: 0.3rem 0;
+  }
+  .error {
+    color: red;
+    margin-top: 1rem;
+    text-align: center;
+  }
+</style>
+</head>
+<body>
+  <div class="container">
+    <h2>Upload Image for Emotion Detection</h2>
+    <input type="file" id="imageInput" accept="image/*" />
+    <button id="uploadBtn">Upload and Detect</button>
+    <div class="result" id="result"></div>
+    <div class="error" id="error"></div>
+  </div>
+
+<script>
+  const uploadBtn = document.getElementById('uploadBtn');
+  const imageInput = document.getElementById('imageInput');
+  const resultDiv = document.getElementById('result');
+  const errorDiv = document.getElementById('error');
+
+  uploadBtn.addEventListener('click', () => {
+    errorDiv.textContent = '';
+    resultDiv.textContent = '';
+    const file = imageInput.files[0];
+    if (!file) {
+      errorDiv.textContent = 'Please select an image file.';
+      return;
+    }
+
+    const formData = new FormData();
+    formData.append('file', file);
+
+    uploadBtn.disabled = true;
+    uploadBtn.textContent = 'Detecting...';
+
+    fetch('/upload', {
+      method: 'POST',
+      body: formData,
+    })
+    .then(async response => {
+      uploadBtn.disabled = false;
+      uploadBtn.textContent = 'Upload and Detect';
+
+      if (!response.ok) {
+        const errorResp = await response.json();
+        throw new Error(errorResp.error || 'Server error');
+      }
+      return response.json();
+    })
+    .then(data => {
+      if (data.top_emotion) {
+        let html = `<h3>Top Emotion: ${data.top_emotion} (Confidence: ${(data.confidence*100).toFixed(2)}%)</h3>`;
+        html += '<h4>All Detected Emotions:</h4>';
+        if (data.all_emotions.length === 0) {
+          html += '<p>No faces detected.</p>';
+        } else {
+          data.all_emotions.forEach((face, i) => {
+            html += `<p><strong>Face ${i+1}:</strong></p>`;
+            for (const [emotion, score] of Object.entries(face.emotions)) {
+              html += `<div class="emotion-score">${emotion}: ${(score*100).toFixed(2)}%</div>`;
+            }
+          });
+        }
+        resultDiv.innerHTML = html;
+      } else {
+        resultDiv.textContent = 'No emotion detected.';
+      }
+    })
+    .catch(err => {
+      errorDiv.textContent = 'Error: ' + err.message;
+    });
+  });
+</script>
+</body>
+</html>
